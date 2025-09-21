@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Udemy Clone</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+  <!-- Navbar -->
+  <nav class="bg-white shadow p-4 flex justify-between items-center">
+    <h1 class="text-2xl font-bold">Udemy Clone</h1>
+    <div class="flex items-center gap-2">
+      <input id="searchBox" type="text" placeholder="Search courses..." class="border rounded p-1">
+      <button id="navLoginBtn" class="px-3 py-1 bg-blue-500 text-white rounded">Login</button>
+      <button id="navSignupBtn" class="px-3 py-1 bg-green-500 text-white rounded">Signup</button>
+      <button id="navDashboardBtn" class="hidden px-3 py-1 bg-purple-500 text-white rounded">Dashboard</button>
+      <button id="navLogoutBtn" class="hidden px-3 py-1 bg-red-500 text-white rounded">Logout</button>
+    </div>
+  </nav>
+
+  <!-- Sections -->
+  <div id="homeSection" class="p-6">
+    <h2 class="text-xl font-semibold mb-4">Available Courses</h2>
+    <div id="course-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6"></div>
+  </div>
+
+  <!-- Login -->
+  <div id="loginSection" class="hidden p-6 max-w-md mx-auto">
+    <h2 class="text-xl font-semibold mb-4">Login</h2>
+    <input id="loginUser" type="text" placeholder="Username" class="border p-2 w-full mb-3 rounded">
+    <input id="loginPass" type="password" placeholder="Password" class="border p-2 w-full mb-3 rounded">
+    <button id="loginBtn" class="w-full bg-blue-500 text-white p-2 rounded">Login</button>
+    <p id="loginMsg" class="text-red-500 mt-2"></p>
+  </div>
+
+  <!-- Signup -->
+  <div id="signupSection" class="hidden p-6 max-w-md mx-auto">
+    <h2 class="text-xl font-semibold mb-4">Signup</h2>
+    <input id="signupEmail" type="text" placeholder="Email or Phone" class="border p-2 w-full mb-3 rounded">
+    <input id="signupPass" type="password" placeholder="Password" class="border p-2 w-full mb-3 rounded">
+    <input id="signupPass2" type="password" placeholder="Reconfirm Password" class="border p-2 w-full mb-3 rounded">
+    <button id="sendOtpBtn" class="w-full bg-yellow-500 text-white p-2 rounded mb-2">Send OTP</button>
+    <input id="signupOtp" type="text" placeholder="Enter OTP" class="border p-2 w-full mb-3 rounded hidden">
+    <button id="signupBtn" class="hidden w-full bg-green-500 text-white p-2 rounded">Signup</button>
+    <p id="signupMsg" class="mt-2"></p>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboardSection" class="hidden p-6">
+    <h2 class="text-xl font-semibold mb-4">My Dashboard</h2>
+    <div id="enrolledCourses" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6"></div>
+  </div>
+
+  <script>
+    let allCourses = []; // cache courses
+    let generatedOtp = null;
+
+    // Section switching
+    function showSection(id) {
+      ["homeSection","loginSection","signupSection","dashboardSection"].forEach(s => {
+        document.getElementById(s).classList.add("hidden");
+      });
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    // Nav buttons
+    document.getElementById("navLoginBtn").onclick = () => showSection("loginSection");
+    document.getElementById("navSignupBtn").onclick = () => showSection("signupSection");
+    document.getElementById("navDashboardBtn").onclick = () => showSection("dashboardSection");
+    document.getElementById("navLogoutBtn").onclick = () => {
+      localStorage.removeItem("user");
+      toggleNav(false);
+      showSection("homeSection");
+    };
+
+    function toggleNav(loggedIn) {
+      document.getElementById("navLoginBtn").classList.toggle("hidden", loggedIn);
+      document.getElementById("navSignupBtn").classList.toggle("hidden", loggedIn);
+      document.getElementById("navDashboardBtn").classList.toggle("hidden", !loggedIn);
+      document.getElementById("navLogoutBtn").classList.toggle("hidden", !loggedIn);
+    }
+
+    // Login
+    document.getElementById("loginBtn").onclick = () => {
+      const u = document.getElementById("loginUser").value;
+      const p = document.getElementById("loginPass").value;
+      if(u === "test" && p === "test") {
+        localStorage.setItem("user", u);
+        toggleNav(true);
+        showSection("dashboardSection");
+        document.getElementById("loginMsg").innerText = "";
+      } else {
+        document.getElementById("loginMsg").innerText = "Invalid credentials";
+      }
+    };
+
+    // Signup OTP flow
+    document.getElementById("sendOtpBtn").onclick = () => {
+      const e = document.getElementById("signupEmail").value;
+      const p1 = document.getElementById("signupPass").value;
+      const p2 = document.getElementById("signupPass2").value;
+      if(!e || !p1 || !p2) {
+        document.getElementById("signupMsg").innerText = "All fields required";
+        return;
+      }
+      if(p1 !== p2) {
+        document.getElementById("signupMsg").innerText = "Passwords do not match";
+        return;
+      }
+      generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      document.getElementById("signupMsg").innerText = "OTP sent (for testing: " + generatedOtp + ")";
+      document.getElementById("signupOtp").classList.remove("hidden");
+      document.getElementById("signupBtn").classList.remove("hidden");
+    };
+
+    document.getElementById("signupBtn").onclick = () => {
+      const otp = document.getElementById("signupOtp").value;
+      if(otp === generatedOtp) {
+        document.getElementById("signupMsg").innerText = "Signup successful. Please login.";
+        document.getElementById("signupMsg").classList.add("text-green-600");
+      } else {
+        document.getElementById("signupMsg").innerText = "Invalid OTP";
+        document.getElementById("signupMsg").classList.add("text-red-600");
+      }
+    };
+
+    // Courses loading
+    async function loadCourses() {
+      try {
+        const res = await fetch("courses.json");
+        const data = await res.json();
+        allCourses = data;
+        renderCourses(data, document.getElementById("course-list"));
+      } catch(err) {
+        console.error("Failed to load courses:", err);
+      }
+    }
+
+    function renderCourses(courses, container) {
+      container.innerHTML = courses.map(c => `
+        <div class="bg-white shadow rounded p-4">
+          <img src="${c.thumbnail}" class="mb-2 rounded">
+          <h3 class="font-semibold">${c.title}</h3>
+          <p class="text-gray-600 text-sm">${c.instructor}</p>
+          <p class="text-yellow-500">⭐ ${c.rating}</p>
+          <p class="font-bold">₹${c.price}</p>
+          <button onclick="enrollCourse(${c.id}, '${c.title}')" class="mt-2 bg-purple-500 text-white px-3 py-1 rounded">Enroll</button>
+        </div>
+      `).join("");
+    }
+
+    function enrollCourse(id, title) {
+      let enrolled = JSON.parse(localStorage.getItem("enrolled") || "[]");
+      if(!enrolled.find(e => e.id === id)) {
+        enrolled.push({id, title});
+        localStorage.setItem("enrolled", JSON.stringify(enrolled));
+      }
+      renderEnrolled();
+      alert("Enrolled in " + title);
+    }
+
+    function renderEnrolled() {
+      let enrolled = JSON.parse(localStorage.getItem("enrolled") || "[]");
+      document.getElementById("enrolledCourses").innerHTML = enrolled.map(c => `
+        <div class="bg-white shadow rounded p-4">
+          <h3 class="font-semibold">${c.title}</h3>
+        </div>
+      `).join("");
+    }
+
+    // Search functionality
+    document.getElementById("searchBox").addEventListener("input", e => {
+      const q = e.target.value.toLowerCase();
+      const filtered = allCourses.filter(c => c.title.toLowerCase().includes(q));
+      renderCourses(filtered, document.getElementById("course-list"));
+    });
+
+    // Init
+    loadCourses();
+    renderEnrolled();
+    toggleNav(!!localStorage.getItem("user"));
+  </script>
+</body>
+</html>
+
